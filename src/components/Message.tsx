@@ -59,7 +59,7 @@ export default function Message({ msg, onOpenBrowser, onTryDemo, demoStarted }: 
               <span className="shimmer agent-run__title">Working in the {APP.name} demo</span>
             ) : (
               <span className="agent-run__title">
-                Used the {APP.name} demo · {agent.labels.length} steps
+                Used the {APP.name} demo · {agent.labels.length} {agent.labels.length === 1 ? "step" : "steps"}
               </span>
             )}
             <span className="agent-run__open">View</span>

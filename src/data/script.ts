@@ -47,7 +47,7 @@ export const RECOMMENDATION = `For a team doing both BI and data engineering tha
 
 /* ---------- The demo site the agent clicks through ---------- */
 
-export type Page = "landing" | "workspace" | "report" | "capacity";
+export type Page = "home" | "workspace" | "report" | "capacity";
 
 export type SiteState = {
   page: Page;
@@ -59,7 +59,7 @@ export type SiteState = {
 };
 
 export const INITIAL_SITE: SiteState = {
-  page: "landing",
+  page: "home",
   loading: false,
   period: "all",
   teamSize: "",
@@ -113,9 +113,8 @@ export const STEPS: Step[] = [
     thinkMs: 1200,
     actions: [
       { do: "open", label: `Opened ${APP.demoUrl}` },
-      { do: "click", target: "start", label: "Clicked “Explore with sample data”", set: { page: "workspace" } },
     ],
-    reply: `I opened Fabric’s demo with sample data from ${APP.preset} — no sign-in needed. The workspace already has a lakehouse, a data pipeline and Power BI reports set up. What would you like to try?`,
+    reply: `I opened Fabric’s demo with sample data from ${APP.preset} — no sign-in needed. This is Fabric’s home: each card is one part of the platform, from Power BI reports to data pipelines and the warehouse, all working on the same data. What would you like to try?`,
     insights: [{ label: "Started demo", value: `No sign-up · preset: ${APP.preset}` }],
   },
   {
@@ -125,6 +124,7 @@ export const STEPS: Step[] = [
     status: "Working in the Fabric demo",
     thinkMs: 900,
     actions: [
+      { do: "click", target: "card-powerbi", label: "Opened Power BI", set: { page: "workspace" } },
       { do: "click", target: "item-report", label: "Opened the “Sales overview” report", set: { page: "report" } },
       { do: "click", target: "period-quarter", label: "Filtered to last quarter", set: { period: "quarter" } },
     ],
