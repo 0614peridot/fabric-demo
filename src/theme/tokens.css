@@ -1,0 +1,28 @@
+/* ChatGPT web look (light theme). */
+:root {
+  --font: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif;
+
+  --bg: #ffffff;
+  --sidebar-bg: #f9f9f9;
+  --text: #0d0d0d;
+  --text-secondary: #5d5d5d;
+  --text-tertiary: #8f8f8f;
+  --border: rgba(13, 13, 13, 0.1);
+  --border-light: rgba(13, 13, 13, 0.05);
+  --hover: rgba(13, 13, 13, 0.05);
+  --active: rgba(13, 13, 13, 0.07);
+  --bubble: #f4f4f4;
+  --black: #0d0d0d;
+  --white: #ffffff;
+  --blue: #0285ff;
+
+  --shadow-composer: 0 4px 4px rgba(0, 0, 0, 0.04), 0 0 1px rgba(0, 0, 0, 0.62);
+  --shadow-menu: 0 8px 16px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.4);
+
+  --sidebar-w: 260px;
+  --thread-w: 768px;
+  --radius-sm: 10px;
+  --radius-bubble: 18px;
+  --radius-composer: 28px;
+  --radius-widget: 24px;
+}

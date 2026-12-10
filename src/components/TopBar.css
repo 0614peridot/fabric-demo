@@ -1,0 +1,32 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+.topbar__left, .topbar__right { display: flex; align-items: center; gap: 2px; }
+.model-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--text);
+}
+.model-picker svg { color: var(--text-tertiary); }
+.model-picker:hover { background: var(--hover); }
+.topbar__share {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.topbar__share:hover { background: var(--hover); }

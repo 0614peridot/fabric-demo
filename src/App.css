@@ -1,0 +1,37 @@
+.app { display: flex; height: 100vh; overflow: hidden; }
+.main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding-bottom: 12vh;
+}
+.home__title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 400;
+  text-align: center;
+}
+.thread { flex: 1; overflow-y: auto; }
+.thread__inner {
+  max-width: var(--thread-w);
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+}
+.bottom { flex-shrink: 0; padding-top: 4px; background: var(--bg); }
+.disclaimer {
+  padding: 8px 16px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  text-align: center;
+}
