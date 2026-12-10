@@ -104,3 +104,5 @@
 @keyframes dot { 50% { opacity: 0.3; transform: scale(0.7); } }
 @keyframes backdrop-in { from { opacity: 0; } }
 @keyframes connect-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.connect__shares { margin-top: 12px; text-align: left; }
+.connect__chips { display: flex; flex-wrap: wrap; gap: 6px; }

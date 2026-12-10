@@ -42,8 +42,8 @@ export default function HowItWorks({
           body: (
             <>
               <p>
-                It decides <b>{APP.name}</b> can help, chooses the feature <b>{TOOLS[call.tool]?.title}</b> and pulls the
-                details out of your sentence.
+                It decides <b>{APP.name}</b> can help, chooses the feature <b>{TOOLS[call.tool]?.title}</b> and passes along
+                details from your sentence and from earlier in the chat.
               </p>
               <code>
                 {call.tool}({"{"} {argText} {"}"})
@@ -64,7 +64,19 @@ export default function HowItWorks({
         { title: "The app appears in the chat", body: "ChatGPT shows the app’s screen right in the conversation." },
         { title: "ChatGPT writes the reply", body: "It reads the data the app returned and explains it in plain words." },
       ]
-    : msg?.discovery
+    : msg?.summary
+      ? [
+          { title: "You ask whether to decide", body: <q>{prompt}</q> },
+          {
+            title: "ChatGPT pulls together what it knows",
+            body: "Your team’s needs from the start of the chat, plus what you tried in the demo.",
+          },
+          {
+            title: "It gives a fit summary and a next step",
+            body: "Honest trade-offs included, with a trial that keeps your demo setup.",
+          },
+        ]
+      : msg?.discovery
       ? [
           { title: "You ask for options", body: <q>{prompt}</q> },
           {

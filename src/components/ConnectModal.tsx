@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { APP } from "../data/script";
+import { APP, Args } from "../data/script";
 import { AppIcon } from "./AppWidget";
 import { BrandMark, Check, Close, Shield } from "./Icons";
 import "./ConnectModal.css";
@@ -8,7 +8,11 @@ import "./ConnectModal.css";
  * First-time "Try live demo" screen. In real ChatGPT an approval step appears the
  * first time an app is used. Here the demo runs on sample data, so no sign-in is needed.
  */
-export default function ConnectModal({ onConnect, onCancel }: { onConnect: () => void; onCancel: () => void }) {
+type Props = { shares: Args; onConnect: () => void; onCancel: () => void };
+
+export default function ConnectModal({ shares, onConnect, onCancel }: Props) {
+  // Details from the conversation that ChatGPT passes to the app (shown for transparency).
+  const shared = Object.entries(shares).filter(([k]) => k !== "sample");
   const [connecting, setConnecting] = useState(false);
 
   const connect = () => {
@@ -43,10 +47,23 @@ export default function ConnectModal({ onConnect, onCancel }: { onConnect: () =>
           </ul>
         </div>
 
+        {shared.length > 0 && (
+          <div className="connect__shares">
+            <p className="connect__label">Set up for your team, from this chat</p>
+            <div className="connect__chips">
+              {shared.map(([k, v]) => (
+                <span key={k} className="app-placeholder__arg">
+                  {k.replace(/_/g, " ")}: <b>{String(v)}</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         <p className="connect__note">
           <Shield size={16} />
           <span>
-            Uses sample data — no account or sign-in needed. ChatGPT shares only what you ask about in this chat with {APP.name}.
+            Uses sample data — no account or sign-in needed. ChatGPT shares only these details with {APP.name}.
           </span>
         </p>
 

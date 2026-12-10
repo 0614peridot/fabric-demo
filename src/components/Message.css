@@ -57,26 +57,64 @@
   to { opacity: 1; transform: none; }
 }
 
-/* Discovery: tool comparison + live demo suggestion */
-.discovery { margin-top: 12px; }
-.candidates { display: flex; flex-direction: column; gap: 14px; padding-left: 22px; font-size: 16px; line-height: 26px; }
-.candidates li::marker { font-weight: 600; }
-.candidate { animation: fade-up 0.35s ease both; }
-.candidate b { font-weight: 600; }
-.candidate__tag {
-  display: inline-block;
-  margin-left: 8px;
+/* Discovery: tool comparison cards + live demo suggestion */
+.discovery { margin-top: 14px; }
+.cards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.cards::-webkit-scrollbar { display: none; }
+.card {
+  flex: 0 0 216px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--white);
+  scroll-snap-align: start;
+  animation: fade-up 0.35s ease both;
+}
+.card--best { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.card__logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--white);
+}
+.card__logo--0 { background: #0f6c5c; }
+.card__logo--1 { background: #2a8bd8; }
+.card__logo--2 { background: #e0533a; }
+.card__logo--3 { background: #5b6bd6; }
+.card__tag {
   padding: 0 8px;
   border-radius: 999px;
   background: #e7f6ec;
   color: #1a7f45;
   font-size: 12px;
-  line-height: 20px;
+  line-height: 22px;
   font-weight: 600;
-  vertical-align: 2px;
 }
-.candidate__text { color: var(--text); }
-.candidate__text i { color: var(--text-secondary); }
+.card__name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.card__summary { margin-top: 4px; font-size: 13px; line-height: 19px; color: var(--text-secondary); flex: 1; }
+.card__for {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+  font-size: 13px;
+  line-height: 18px;
+}
+.card__for span { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); }
 .discovery__rec { margin-top: 18px; animation: fade-up 0.35s 0.4s ease both; }
 .suggest {
   display: flex;
@@ -118,3 +156,47 @@
 }
 .suggest__btn:hover:not(:disabled) { background: #2a2a2a; }
 .suggest__btn:disabled { background: var(--bubble); color: var(--text-tertiary); cursor: default; }
+
+/* Follow-up suggestions */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -16px 0 32px; animation: fade-up 0.3s ease both; }
+.chip {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.chip:hover { background: var(--hover); }
+
+/* Decision card */
+.fit {
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  animation: fade-up 0.4s ease both;
+}
+.fit__head { display: flex; align-items: center; gap: 12px; }
+.fit__head .app-label__icon { border-radius: 10px; }
+.fit__title { font-size: 16px; font-weight: 600; }
+.fit__list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.fit__list li { display: flex; gap: 10px; font-size: 15px; line-height: 22px; }
+.fit__list svg { flex-shrink: 0; margin-top: 3px; color: #1a7f45; }
+.fit__tradeoff { margin-top: 12px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.fit__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.fit__secondary {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fit__note { margin-left: 4px; font-size: 13px; color: var(--text-tertiary); }

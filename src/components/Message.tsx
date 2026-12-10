@@ -1,6 +1,6 @@
 import AppWidget, { AppIcon, AppLabel, ToolCall } from "./AppWidget";
-import { APP, CANDIDATES, RECOMMENDATION } from "../data/script";
-import { Copy, More, Retry, Share, ThumbDown, ThumbUp } from "./Icons";
+import { APP, Args, CANDIDATES, FIT, RECOMMENDATION, fill } from "../data/script";
+import { Check, Copy, More, Retry, Share, ThumbDown, ThumbUp } from "./Icons";
 import "./Message.css";
 
 export type Msg =
@@ -12,18 +12,27 @@ export type Msg =
       status: string;
       call: ToolCall | null; // which app feature ChatGPT called (null = no app)
       discovery: boolean; // show the tool comparison + live demo suggestion
+      summary: boolean; // show the "is it a fit?" decision card
       text: string;
       words: number; // how many words are visible so far
     };
 
 type Props = {
   msg: Msg;
+  ctx: Args; // what ChatGPT learned about the user earlier in the chat
   onExpand: (call: ToolCall | null) => void;
   onTryDemo: () => void;
   demoStarted: boolean;
 };
 
-export default function Message({ msg, onExpand, onTryDemo, demoStarted }: Props) {
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2);
+
+export default function Message({ msg, ctx, onExpand, onTryDemo, demoStarted }: Props) {
   if (msg.role === "user") {
     return (
       <div className="msg msg--user">
@@ -56,20 +65,26 @@ export default function Message({ msg, onExpand, onTryDemo, demoStarted }: Props
 
       {msg.discovery && msg.phase === "done" && (
         <div className="discovery">
-          <ol className="candidates">
+          <div className="cards">
             {CANDIDATES.map((c, i) => (
-              <li key={c.name} className="candidate" style={{ animationDelay: `${i * 90}ms` }}>
-                <p>
-                  <b>{c.name}</b>
-                  {c.recommended && <span className="candidate__tag">Best fit</span>}
+              <div
+                key={c.name}
+                className={`card${c.recommended ? " card--best" : ""}`}
+                style={{ animationDelay: `${i * 80}ms` }}
+              >
+                <div className="card__head">
+                  <span className={`card__logo card__logo--${i}`}>{initials(c.name)}</span>
+                  {c.recommended && <span className="card__tag">Best fit</span>}
+                </div>
+                <p className="card__name">{c.name}</p>
+                <p className="card__summary">{c.summary}</p>
+                <p className="card__for">
+                  <span>Best for</span>
+                  {c.bestFor}
                 </p>
-                <p className="candidate__text">{c.summary}</p>
-                <p className="candidate__text">
-                  <i>Best for:</i> {c.bestFor}
-                </p>
-              </li>
+              </div>
             ))}
-          </ol>
+          </div>
 
           <p className="msg__text discovery__rec">{RECOMMENDATION}</p>
 
@@ -77,13 +92,38 @@ export default function Message({ msg, onExpand, onTryDemo, demoStarted }: Props
             <AppIcon size={44} />
             <div className="suggest__body">
               <p className="suggest__title">
-                {APP.name} <span className="suggest__badge">Live demo</span>
+                Try {APP.name} live <span className="suggest__badge">Live demo</span>
               </p>
-              <p className="suggest__sub">Try it with sample data — no account needed.</p>
+              <p className="suggest__sub">
+                Set up for your team: {ctx.team_size ?? 20} people · {ctx.workload ?? "BI + engineering"} · sample data
+              </p>
             </div>
             <button className="suggest__btn" onClick={onTryDemo} disabled={demoStarted}>
               {demoStarted ? "Demo opened" : "Try live demo"}
             </button>
+          </div>
+        </div>
+      )}
+
+      {msg.summary && msg.phase === "done" && (
+        <div className="fit">
+          <div className="fit__head">
+            <AppIcon size={36} />
+            <p className="fit__title">{FIT.title}</p>
+          </div>
+          <ul className="fit__list">
+            {FIT.reasons.map((r) => (
+              <li key={r}>
+                <Check size={16} />
+                {fill(r, ctx)}
+              </li>
+            ))}
+          </ul>
+          <p className="fit__tradeoff">{FIT.tradeoff}</p>
+          <div className="fit__actions">
+            <button className="suggest__btn">{APP.trialCta}</button>
+            <button className="fit__secondary">{FIT.secondaryCta}</button>
+            <span className="fit__note">{FIT.carryOver}</span>
           </div>
         </div>
       )}

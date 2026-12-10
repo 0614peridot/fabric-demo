@@ -68,10 +68,17 @@ export type Args = Record<string, string | number>;
 export type Step = {
   prompt: string; // what "magic typing" types for this step
   keywords: string[]; // if a typed prompt contains one of these, use this step
+  label?: string; // short text for the follow-up suggestion chip
   tool: string | null; // a key of TOOLS, or null when ChatGPT answers on its own
-  /** Details ChatGPT pulls out of the prompt and sends to the tool. */
-  args: (prompt: string) => Args;
+  /**
+   * Details ChatGPT sends to the tool — pulled from the prompt, or from what
+   * it already learned earlier in the chat (ctx).
+   */
+  args: (prompt: string, ctx: Args) => Args;
+  /** What ChatGPT remembers about the user from this prompt (e.g. team size). */
+  remember?: (prompt: string) => Args;
   discovery?: boolean; // show the candidate comparison + live demo suggestion
+  summary?: boolean; // show the "is it a fit?" decision card
   status: string; // shimmering status while ChatGPT works
   thinkMs: number;
   /** Reply text. {name} is replaced with args.name. */
@@ -89,6 +96,7 @@ export const STEPS: Step[] = [
     keywords: ["options", "alternatives", "looking for", "recommend", "which tool", "what tool", "need a data", "추천", "찾고", "어떤 툴"],
     tool: null,
     args: () => ({}),
+    remember: (p) => ({ team_size: number(p, 20), workload: "BI + engineering" }),
     discovery: true,
     status: "Comparing data platforms",
     thinkMs: 2200,
@@ -98,17 +106,18 @@ export const STEPS: Step[] = [
     prompt: "Let me try the Fabric demo.",
     keywords: ["demo", "try", "overview", "show me", "features", "데모", "써보", "기능"],
     tool: "show_overview",
-    args: () => ({ sample: "Contoso Retail" }),
+    args: (_, ctx) => ({ sample: "Contoso Retail", team_size: ctx.team_size ?? 20, workload: ctx.workload ?? "BI + engineering" }),
     status: `Opening ${APP.name}`,
     thinkMs: 1600,
     reply:
-      "Here’s Fabric running with a sample company’s data. Everything — pipelines, the warehouse and Power BI reports — lives in one workspace. Try asking me to estimate capacity for your team or compare plans.",
+      "Here’s Fabric set up like your team would use it: a {team_size}-person workspace with sample data, where the engineering pipelines and the BI reports share the same data. Pick what you’d like to try next.",
   },
   {
-    prompt: "Estimate the capacity we'd need for a 20-person team.",
+    prompt: "Estimate the capacity we'd need for our team.",
+    label: "Estimate capacity for our team",
     keywords: ["capacity", "estimate", "how much", "people", "person", "team of", "명", "용량"],
     tool: "estimate_capacity",
-    args: (p) => ({ team_size: number(p, 20), workload: "BI + engineering" }),
+    args: (p, ctx) => ({ team_size: number(p, Number(ctx.team_size ?? 20)), workload: ctx.workload ?? "BI + engineering" }),
     status: `Asking ${APP.name}`,
     thinkMs: 1500,
     reply:
@@ -116,14 +125,39 @@ export const STEPS: Step[] = [
   },
   {
     prompt: "Compare the plans side by side.",
+    label: "Compare plans",
     keywords: ["compare", "plan", "pricing", "price", "cost", "가격", "비교", "요금"],
     tool: "compare_plans",
     args: () => ({ plans: "F2, F64, F256" }),
     status: `Asking ${APP.name}`,
     thinkMs: 1500,
-    reply: `Here are the plans side by side. Most teams your size start on F64. When you’re ready, you can start a free trial straight from the app.`,
+    reply: "Here are the plans side by side. Most teams your size start on F64.",
+  },
+  {
+    prompt: "Is Fabric right for us?",
+    label: "Is Fabric right for us?",
+    keywords: ["right for us", "should we", "decide", "go with", "worth", "fit for", "결정", "도입", "맞을까"],
+    tool: null,
+    args: () => ({}),
+    summary: true,
+    status: "Summarizing what you tried",
+    thinkMs: 1600,
+    reply: "Based on what you described and what you tried in the demo, here’s how Fabric fits your team:",
   },
 ];
+
+/** Decision card shown for the "Is Fabric right for us?" step. {team_size} is filled in. */
+export const FIT = {
+  title: `${APP.fullName} for your team`,
+  reasons: [
+    "One workspace for both your BI and engineering work — no copying data between tools",
+    "F64 capacity covers a {team_size}-person team, with room to scale",
+    "Works with the Microsoft 365 tools your team already uses",
+  ],
+  tradeoff: "If your team moves mostly toward machine learning, Databricks is worth a second look.",
+  carryOver: "Your demo setup carries over to the trial.",
+  secondaryCta: "Talk to sales",
+};
 
 /** The prompt sent when the user clicks "Try live demo". */
 export const DEMO_PROMPT = STEPS[1].prompt;
@@ -162,7 +196,7 @@ export function route(prompt: string): Step | null {
   if (exact) return exact;
   const lower = prompt.toLowerCase();
   const has = (s: Step) => s.keywords.some((k) => lower.includes(k.toLowerCase()));
-  // Discovery questions first, then the specific app features, then the general demo.
+  // Discovery questions first, then the specific app features (decision first), then the general demo.
   const [discovery, demo, ...features] = STEPS;
   const match = [discovery, ...features.reverse(), demo].find(has);
   if (match) return match;

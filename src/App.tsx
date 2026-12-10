@@ -7,12 +7,12 @@ import { AppContent, AppLabel, ToolCall } from "./components/AppWidget";
 import ConnectModal from "./components/ConnectModal";
 import HowItWorks from "./components/HowItWorks";
 import { Close } from "./components/Icons";
-import { APP, CANCEL_REPLY, CHAT_TITLE, DEMO_PROMPT, GREETING, PLAIN_REPLY, STEPS, fill, route } from "./data/script";
+import { APP, Args, CANCEL_REPLY, CHAT_TITLE, DEMO_PROMPT, GREETING, PLAIN_REPLY, STEPS, fill, route } from "./data/script";
 import "./App.css";
 
 const WORD_MS = 45; // streaming speed
 
-type Pending = { botId: number; thinkMs: number; status: string; reply: string };
+type Pending = { botId: number; thinkMs: number; status: string; reply: string; call: ToolCall };
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -30,6 +30,9 @@ export default function App() {
   const timers = useRef<number[]>([]);
   const threadRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
+  // What ChatGPT has learned about the user so far (e.g. team size). Passed to the app.
+  const [ctx, setCtx] = useState<Args>({});
+  const ctxRef = useRef<Args>({});
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
   const clearTimers = () => {
@@ -82,8 +85,13 @@ export default function App() {
 
     // 1) ChatGPT decides whether an app feature fits, and pulls details from the prompt.
     const step = route(text);
-    const call: ToolCall | null = step?.tool ? { tool: step.tool, args: step.args(text) } : null;
-    const reply = step ? fill(step.reply, call?.args ?? {}) : PLAIN_REPLY;
+    if (step?.remember) {
+      ctxRef.current = { ...ctxRef.current, ...step.remember(text) };
+      setCtx(ctxRef.current);
+    }
+    const known = ctxRef.current;
+    const call: ToolCall | null = step?.tool ? { tool: step.tool, args: step.args(text, known) } : null;
+    const reply = step ? fill(step.reply, { ...known, ...call?.args }) : PLAIN_REPLY;
     const thinkMs = step ? step.thinkMs : 900;
     const status = step ? step.status : "Thinking";
 
@@ -93,14 +101,14 @@ export default function App() {
     setMessages((ms) => [
       ...ms,
       { id: userId, role: "user", text },
-      { id: botId, role: "assistant", phase: "thinking", status, call, discovery: !!step?.discovery, text: reply, words: 0 },
+      { id: botId, role: "assistant", phase: "thinking", status, call, discovery: !!step?.discovery, summary: !!step?.summary, text: reply, words: 0 },
     ]);
 
     // 2) First time using the app → ask to connect before anything is shared.
     if (call && !connected) {
       setFirstConnect(true);
       update(botId, { phase: "connect" });
-      setPending({ botId, thinkMs, status, reply });
+      setPending({ botId, thinkMs, status, reply, call });
       later(() => {
         update(botId, { phase: "connect", status: `Waiting for you to start the ${APP.name} demo` });
         setShowModal(true);
@@ -136,12 +144,19 @@ export default function App() {
     setFull(null);
     setShowModal(false);
     setPending(null);
+    ctxRef.current = {};
+    setCtx({});
   };
 
   const empty = messages.length === 0;
   const scripted = STEPS.find((st) => !used.includes(st.prompt))?.prompt ?? null;
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const lastBot = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant");
+  // Follow-up suggestions after an app answer: the demo features not tried yet.
+  const chips =
+    connected && !busy && lastBot?.phase === "done" && lastBot.call
+      ? STEPS.filter((st) => st.label && !used.includes(st.prompt))
+      : [];
   const composer = <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} scripted={scripted} />;
 
   return (
@@ -163,10 +178,20 @@ export default function App() {
             <div className="thread" ref={threadRef}>
               <div className="thread__inner">
                 {messages.map((m) => (
-                  <Message key={m.id} msg={m} onExpand={(call) => setFull({ call })}
+                  <Message key={m.id} msg={m} ctx={ctx}
+                    onExpand={(call) => setFull({ call })}
                     onTryDemo={() => send(DEMO_PROMPT)}
                     demoStarted={connected || !!pending} />
                 ))}
+                {chips.length > 0 && (
+                  <div className="chips">
+                    {chips.map((c) => (
+                      <button key={c.prompt} className="chip" onClick={() => send(c.prompt)}>
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <div className="bottom">
@@ -200,7 +225,7 @@ export default function App() {
         />
       )}
 
-      {showModal && <ConnectModal onConnect={onConnect} onCancel={onCancel} />}
+      {showModal && pending && <ConnectModal shares={pending.call.args} onConnect={onConnect} onCancel={onCancel} />}
     </div>
   );
 }
