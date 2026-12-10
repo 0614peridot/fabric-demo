@@ -3,36 +3,31 @@ import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import Composer from "./components/Composer";
 import Message, { Msg } from "./components/Message";
-import { AppContent, AppLabel, ToolCall } from "./components/AppWidget";
-import ConnectModal from "./components/ConnectModal";
-import HowItWorks from "./components/HowItWorks";
-import { Close } from "./components/Icons";
-import { APP, Args, CANCEL_REPLY, TOOLS, CHAT_TITLE, DEMO_PROMPT, GREETING, PLAIN_REPLY, STEPS, fill, route } from "./data/script";
+import AgentBrowser, { Job } from "./components/AgentBrowser";
+import InsightsPanel, { InsightGroup } from "./components/InsightsPanel";
+import { CHAT_TITLE, DEMO_PROMPT, GREETING, STEPS, Step, route } from "./data/script";
 import "./App.css";
 
 const WORD_MS = 45; // streaming speed
 
-type Pending = { botId: number; thinkMs: number; status: string; reply: string; call: ToolCall };
+type Bot = Extract<Msg, { role: "assistant" }>;
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
-  const [used, setUsed] = useState<string[]>([]); // scripted prompts already sent
+  const [used, setUsed] = useState<string[]>([]); // scripted prompts already played
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState(false); // demo docked side by side with the chat
-  // Connection to the app lasts until the page is reloaded.
-  const [connected, setConnected] = useState(false);
-  const [pending, setPending] = useState<Pending | null>(null); // waiting on the connect screen
-  const [showModal, setShowModal] = useState(false);
-  const [firstConnect, setFirstConnect] = useState(false); // did the latest request need approval?
-  const [showHow, setShowHow] = useState(false);
+  const [browserStarted, setBrowserStarted] = useState(false); // ChatGPT's browser has been opened
+  const [browserShown, setBrowserShown] = useState(false);
+  const [job, setJob] = useState<Job | null>(null);
+  const [insights, setInsights] = useState<InsightGroup[]>([]);
+  const [showInsights, setShowInsights] = useState(false);
+  const [session, setSession] = useState(0); // bump to reset the browser on "New chat"
   const timers = useRef<number[]>([]);
   const threadRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
-  // What ChatGPT has learned about the user so far (e.g. team size). Passed to the app.
-  const [ctx, setCtx] = useState<Args>({});
-  const ctxRef = useRef<Args>({});
+  const replyFor = useRef<Record<number, Step>>({});
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
   const clearTimers = () => {
@@ -41,12 +36,12 @@ export default function App() {
   };
   useEffect(() => clearTimers, []);
 
-  // Ctrl + . (or Cmd + .) toggles the presenter "How it works" panel.
+  // Ctrl + . (or Cmd + .) toggles the presenter "What we learn" panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ".") {
         e.preventDefault();
-        setShowHow((v) => !v);
+        setShowInsights((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -59,87 +54,69 @@ export default function App() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  const update = (id: number, patch: Partial<Extract<Msg, { role: "assistant" }>>) =>
-    setMessages((ms) => ms.map((m) => (m.id === id && m.role === "assistant" ? { ...m, ...patch } : m)));
+  const update = (id: number, patch: Partial<Bot> | ((m: Bot) => Partial<Bot>)) =>
+    setMessages((ms) =>
+      ms.map((m) =>
+        m.id === id && m.role === "assistant" ? { ...m, ...(typeof patch === "function" ? patch(m) : patch) } : m,
+      ),
+    );
 
-  /** Thinking → (app appears) → reply streams word by word. */
-  const run = (botId: number, thinkMs: number, status: string, reply: string, hasApp: boolean) => {
-    update(botId, { phase: "thinking", status, text: reply });
-    const textDelay = hasApp ? 700 : 0;
-    later(() => {
-      update(botId, { phase: "answering" });
-      if (hasApp) {
-        setPanel(true);
-        setSidebarOpen(false); // make room, like a side-by-side canvas
-      }
-    }, thinkMs);
-    const total = reply.split(" ").length;
-    for (let i = 1; i <= total; i++) {
-      later(() => update(botId, { words: i }), thinkMs + textDelay + i * WORD_MS);
-    }
+  /** Reply streams word by word, then the step's signals land in the insights panel. */
+  const stream = (botId: number, step: Step) => {
+    update(botId, { phase: "answering" });
+    const total = step.reply.split(" ").length;
+    for (let i = 1; i <= total; i++) later(() => update(botId, { words: i }), i * WORD_MS);
     later(() => {
       update(botId, { phase: "done" });
+      setInsights((g) => [...g, { step: step.stage, items: step.insights }]);
       setBusy(false);
-    }, thinkMs + textDelay + total * WORD_MS + 150);
+    }, total * WORD_MS + 150);
   };
 
   const send = (typed?: string) => {
     const text = (typed ?? draft).trim();
     if (!text || busy) return;
+    const step = route(text, used);
+    if (!step) return;
     const userId = nextId.current++;
     const botId = nextId.current++;
-
-    // 1) ChatGPT decides whether an app feature fits, and pulls details from the prompt.
-    const step = route(text);
-    if (step?.remember) {
-      ctxRef.current = { ...ctxRef.current, ...step.remember(text) };
-      setCtx(ctxRef.current);
-    }
-    const known = ctxRef.current;
-    const call: ToolCall | null = step?.tool ? { tool: step.tool, args: step.args(text, known) } : null;
-    const reply = step ? fill(step.reply, { ...known, ...call?.args }) : PLAIN_REPLY;
-    const thinkMs = step ? step.thinkMs : 900;
-    const status = step ? step.status : "Thinking";
+    replyFor.current[botId] = step;
 
     setDraft("");
     setBusy(true);
-    if (step) setUsed((u) => [...u, step.prompt]);
+    setUsed((u) => [...u, step.prompt]);
     setMessages((ms) => [
       ...ms,
       { id: userId, role: "user", text },
-      { id: botId, role: "assistant", phase: "thinking", status, call, discovery: !!step?.discovery, summary: !!step?.summary, text: reply, words: 0 },
+      {
+        id: botId,
+        role: "assistant",
+        phase: "thinking",
+        status: step.status,
+        agent: step.actions ? { labels: step.actions.map((a) => a.label), done: 0 } : null,
+        discovery: !!step.discovery,
+        summary: !!step.summary,
+        text: step.reply,
+        words: 0,
+      },
     ]);
 
-    // 2) First time using the app → ask to connect before anything is shared.
-    if (call && !connected) {
-      setFirstConnect(true);
-      update(botId, { phase: "connect" });
-      setPending({ botId, thinkMs, status, reply, call });
-      later(() => {
-        update(botId, { phase: "connect", status: `Waiting for you to connect ${APP.name}` });
-        setShowModal(true);
-      }, 700);
-      return;
-    }
-    setFirstConnect(false);
-    later(() => run(botId, thinkMs, status, reply, !!call), 0);
+    later(() => {
+      if (step.actions) {
+        // The agent works in ChatGPT's browser, next to the chat.
+        update(botId, { phase: "working" });
+        setBrowserStarted(true);
+        setBrowserShown(true);
+        setSidebarOpen(false);
+        setJob({ id: botId, actions: step.actions });
+      } else {
+        stream(botId, step);
+      }
+    }, step.thinkMs);
   };
 
-  const onConnect = () => {
-    setConnected(true);
-    setShowModal(false);
-    if (pending) run(pending.botId, pending.thinkMs, pending.status, pending.reply, true);
-    setPending(null);
-  };
-
-  const onCancel = () => {
-    setShowModal(false);
-    if (pending) {
-      update(pending.botId, { call: null });
-      run(pending.botId, 400, "Thinking", CANCEL_REPLY, false);
-    }
-    setPending(null);
-  };
+  const onProgress = (id: number, done: number) => update(id, (m) => ({ agent: m.agent && { ...m.agent, done } }));
+  const onDone = (id: number) => later(() => stream(id, replyFor.current[id]), 300);
 
   const newChat = () => {
     clearTimers();
@@ -147,38 +124,20 @@ export default function App() {
     setDraft("");
     setUsed([]);
     setBusy(false);
-    setPanel(false);
-    setShowModal(false);
-    setPending(null);
-    ctxRef.current = {};
-    setCtx({});
+    setBrowserStarted(false);
+    setBrowserShown(false);
+    setJob(null);
+    setInsights([]);
+    setSession((n) => n + 1);
   };
 
   const empty = messages.length === 0;
   const scripted = STEPS.find((st) => !used.includes(st.prompt))?.prompt ?? null;
-  const lastUser = [...messages].reverse().find((m) => m.role === "user");
-  const lastBot = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant");
-  // Follow-up suggestions after an app answer: the demo features not tried yet.
+  const lastBot = [...messages].reverse().find((m): m is Bot => m.role === "assistant");
+  // Suggested next steps once the demo is open: the scripted steps not played yet.
   const chips =
-    connected && !busy && lastBot?.phase === "done" && lastBot.call
-      ? STEPS.filter((st) => st.label && !used.includes(st.prompt))
-      : [];
-  const chipRow =
-    chips.length > 0 ? (
-      <div className="chips">
-        {chips.map((c) => (
-          <button key={c.prompt} className="chip" onClick={() => send(c.prompt)}>
-            {c.label}
-          </button>
-        ))}
-      </div>
-    ) : null;
-  // The app screen always shows the latest app result (it updates as you keep asking).
-  const lastApp = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant" && !!m.call && (m.phase === "answering" || m.phase === "done"));
+    browserStarted && !busy && lastBot?.phase === "done" ? STEPS.filter((st) => st.label && !used.includes(st.prompt)) : [];
   const composer = <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} scripted={scripted} />;
-
-  // The demo panel shows "updating" while ChatGPT is calling the app again.
-  const updating = !!lastBot?.call && (lastBot.phase === "thinking" || lastBot.phase === "connect");
 
   return (
     <div className="app">
@@ -195,17 +154,28 @@ export default function App() {
             {composer}
           </div>
         ) : (
-          <div className={`split${panel && lastApp ? " split--open" : ""}`}>
+          <div className={`split${browserShown ? " split--open" : ""}`}>
             <div className="chat-col">
               <div className="thread" ref={threadRef}>
                 <div className="thread__inner">
                   {messages.map((m) => (
-                    <Message key={m.id} msg={m} ctx={ctx}
-                      onOpenApp={() => setPanel(true)}
+                    <Message
+                      key={m.id}
+                      msg={m}
+                      onOpenBrowser={() => setBrowserShown(true)}
                       onTryDemo={() => send(DEMO_PROMPT)}
-                      demoStarted={connected || !!pending} />
+                      demoStarted={browserStarted}
+                    />
                   ))}
-                  {chipRow}
+                  {chips.length > 0 && (
+                    <div className="chips">
+                      {chips.map((c) => (
+                        <button key={c.prompt} className="chip" onClick={() => send(c.prompt)}>
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="bottom">
@@ -214,40 +184,23 @@ export default function App() {
               </div>
             </div>
 
-            {panel && lastApp && (
-              <aside className="app-side" aria-label={`${APP.name} demo`}>
-                <div className="app-side__bar">
-                  <AppLabel />
-                  <span className="app-side__tool">{TOOLS[lastApp.call!.tool]?.title}</span>
-                  <button className="icon-btn icon-btn--sm" aria-label="Close" onClick={() => setPanel(false)}>
-                    <Close />
-                  </button>
-                </div>
-                <div className="app-side__body">
-                  <AppContent key={lastApp.id} call={lastApp.call} fullscreen />
-                  {updating && (
-                    <div className="app-side__updating">
-                      <span className="spinner spinner--dark" />
-                      <span>{APP.name} is updating…</span>
-                    </div>
-                  )}
-                </div>
-              </aside>
+            {/* Stays mounted once opened, so the demo keeps its state when hidden. */}
+            {browserStarted && (
+              <div className="browser-slot" hidden={!browserShown}>
+                <AgentBrowser
+                  key={session}
+                  job={job}
+                  onProgress={onProgress}
+                  onDone={onDone}
+                  onClose={() => setBrowserShown(false)}
+                />
+              </div>
             )}
           </div>
         )}
       </main>
 
-      {showHow && (
-        <HowItWorks
-          prompt={lastUser?.role === "user" ? lastUser.text : null}
-          msg={lastBot ?? null}
-          firstConnect={firstConnect}
-          onClose={() => setShowHow(false)}
-        />
-      )}
-
-      {showModal && <ConnectModal onConnect={onConnect} onCancel={onCancel} />}
+      {showInsights && <InsightsPanel groups={insights} onClose={() => setShowInsights(false)} />}
     </div>
   );
 }

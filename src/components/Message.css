@@ -201,28 +201,30 @@
 }
 .fit__note { margin-left: 4px; font-size: 13px; color: var(--text-tertiary); }
 
-/* Compact reference to the demo panel */
-.app-ref {
+/* What the agent did in the browser */
+.agent-run {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
   margin-bottom: 14px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--white);
   font: inherit;
   text-align: left;
+  color: var(--text);
   cursor: pointer;
   animation: fade-up 0.3s ease;
 }
-.app-ref:hover { background: var(--hover); }
-.app-ref .app-label__icon { border-radius: 9px; }
-.app-ref__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.app-ref__name { font-size: 14px; font-weight: 600; color: var(--text); }
-.app-ref__tool { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app-ref__open { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
-.suggest__badge { white-space: nowrap; }
-.split--open .suggest { flex-wrap: wrap; }
-.split--open .suggest__body { flex-basis: 160px; }
+.agent-run:hover { background: #fcfcfc; }
+.agent-run__head { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+.agent-run__title { flex: 1; font-size: 14px; font-weight: 500; color: var(--text); }
+.agent-run__title.shimmer { font-size: 14px; line-height: 20px; }
+.agent-run__open { font-size: 13px; color: var(--text-tertiary); }
+.agent-run__steps { display: flex; flex-direction: column; gap: 6px; padding-left: 24px; }
+.agent-run__step { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--text); animation: fade-up 0.25s ease; }
+.agent-run__step.is-done { color: var(--text-secondary); }
+.agent-run__step svg { flex-shrink: 0; color: #1a7f45; }
+.agent-run__spin { width: 12px; height: 12px; border-width: 1.5px; }

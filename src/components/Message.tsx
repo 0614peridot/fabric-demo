@@ -1,17 +1,19 @@
-import { AppIcon, ToolCall } from "./AppWidget";
-import { APP, Args, CANDIDATES, FIT, RECOMMENDATION, TOOLS, fill } from "../data/script";
-import { Check, Copy, More, Retry, Share, ThumbDown, ThumbUp } from "./Icons";
+import { AppIcon } from "./AppWidget";
+import { APP, CANDIDATES, FIT, RECOMMENDATION } from "../data/script";
+import { Check, Copy, Globe, More, Retry, Share, ThumbDown, ThumbUp } from "./Icons";
 import "./Message.css";
+
+export type AgentRun = { labels: string[]; done: number };
 
 export type Msg =
   | { id: number; role: "user"; text: string }
   | {
       id: number;
       role: "assistant";
-      phase: "connect" | "thinking" | "answering" | "done";
+      phase: "thinking" | "working" | "answering" | "done";
       status: string;
-      call: ToolCall | null; // which app feature ChatGPT called (null = no app)
-      discovery: boolean; // show the tool comparison + live demo suggestion
+      agent: AgentRun | null; // what the agent did in the browser (null = no browser)
+      discovery: boolean; // show the tool comparison + demo suggestion
       summary: boolean; // show the "is it a fit?" decision card
       text: string;
       words: number; // how many words are visible so far
@@ -19,8 +21,7 @@ export type Msg =
 
 type Props = {
   msg: Msg;
-  ctx: Args; // what ChatGPT learned about the user earlier in the chat
-  onOpenApp: () => void;
+  onOpenBrowser: () => void;
   onTryDemo: () => void;
   demoStarted: boolean;
 };
@@ -32,7 +33,7 @@ const initials = (name: string) =>
     .join("")
     .slice(0, 2);
 
-export default function Message({ msg, ctx, onOpenApp, onTryDemo, demoStarted }: Props) {
+export default function Message({ msg, onOpenBrowser, onTryDemo, demoStarted }: Props) {
   if (msg.role === "user") {
     return (
       <div className="msg msg--user">
@@ -44,19 +45,35 @@ export default function Message({ msg, ctx, onOpenApp, onTryDemo, demoStarted }:
   const words = msg.text.split(" ");
   const visible = words.slice(0, msg.words).join(" ");
   const streaming = msg.phase === "answering" && msg.words < words.length;
+  const agent = msg.agent;
 
   return (
     <div className="msg msg--assistant">
-      {(msg.phase === "thinking" || msg.phase === "connect") && <p className="shimmer">{msg.status}</p>}
+      {msg.phase === "thinking" && <p className="shimmer">{msg.status}</p>}
 
-      {(msg.phase === "answering" || msg.phase === "done") && msg.call && (
-        <button className="app-ref" onClick={onOpenApp}>
-          <AppIcon size={32} />
-          <span className="app-ref__body">
-            <span className="app-ref__name">{APP.name}</span>
-            <span className="app-ref__tool">{TOOLS[msg.call.tool]?.title} · updated in the demo panel</span>
+      {agent && msg.phase !== "thinking" && (
+        <button className="agent-run" onClick={onOpenBrowser}>
+          <span className="agent-run__head">
+            <Globe size={16} />
+            {agent.done < agent.labels.length ? (
+              <span className="shimmer agent-run__title">Working in the {APP.name} demo</span>
+            ) : (
+              <span className="agent-run__title">
+                Used the {APP.name} demo · {agent.labels.length} steps
+              </span>
+            )}
+            <span className="agent-run__open">View</span>
           </span>
-          <span className="app-ref__open">Open</span>
+          <span className="agent-run__steps">
+            {agent.labels.map((l, i) =>
+              i <= agent.done ? (
+                <span key={i} className={`agent-run__step${i < agent.done ? " is-done" : ""}`}>
+                  {i < agent.done ? <Check size={14} /> : <span className="spinner spinner--dark agent-run__spin" />}
+                  {l}
+                </span>
+              ) : null,
+            )}
+          </span>
         </button>
       )}
 
@@ -96,11 +113,9 @@ export default function Message({ msg, ctx, onOpenApp, onTryDemo, demoStarted }:
             <AppIcon size={44} />
             <div className="suggest__body">
               <p className="suggest__title">
-                Try {APP.name} live <span className="suggest__badge">Live demo</span>
+                Try {APP.name} <span className="suggest__badge">Sample data</span>
               </p>
-              <p className="suggest__sub">
-                Set up for your team: {ctx.team_size ?? 20} people · {ctx.workload ?? "BI + engineering"} · sample data
-              </p>
+              <p className="suggest__sub">Opens the demo in ChatGPT’s browser — no sign-up.</p>
             </div>
             <button className="suggest__btn" onClick={onTryDemo} disabled={demoStarted}>
               {demoStarted ? "Demo opened" : "Try live demo"}
@@ -119,7 +134,7 @@ export default function Message({ msg, ctx, onOpenApp, onTryDemo, demoStarted }:
             {FIT.reasons.map((r) => (
               <li key={r}>
                 <Check size={16} />
-                {fill(r, ctx)}
+                {r}
               </li>
             ))}
           </ul>
