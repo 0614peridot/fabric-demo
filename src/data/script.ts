@@ -1,11 +1,12 @@
 /**
  * DEMO SCRIPT — one scripted scenario, edit freely.
  *
- * Story: a user looking for a data tool asks ChatGPT for options → ChatGPT
- * compares similar tools and recommends Fabric → ChatGPT opens Fabric's demo
- * site (preset data, no sign-up) in its built-in browser → the user says what
- * they want in the chat and the agent clicks through the demo for them →
- * the user decides. Along the way, the Fabric team learns useful signals.
+ * Story: a user with 50 separate CSV files asks ChatGPT how to combine them →
+ * ChatGPT compares tools and recommends Fabric → ChatGPT opens Fabric's demo
+ * (preset sample files, no sign-up) in its built-in browser → the user says
+ * what they want in the chat and the agent clicks through Fabric for them:
+ * create a workspace → Dataflow Gen2 → combine 50 files → clean → save to a
+ * lakehouse → the user decides. Along the way, the Fabric team learns signals.
  */
 
 export const APP = {
@@ -13,8 +14,8 @@ export const APP = {
   fullName: "Microsoft Fabric",
   // Optional app icon image (put the file in src/assets and import it here).
   icon: null as string | null,
-  demoUrl: "fabric.microsoft.com/demo/contoso-retail",
-  preset: "Contoso Retail",
+  demoUrl: "app.fabric.microsoft.com/demo",
+  preset: "store-sales (50 CSV files)",
   trialCta: "Start free trial",
 };
 
@@ -22,49 +23,64 @@ export const APP = {
 export const CANDIDATES = [
   {
     name: APP.fullName,
-    summary: "All-in-one analytics: data engineering, warehousing, real-time and Power BI in one platform.",
-    bestFor: "Teams that want everything in one place, especially on Microsoft 365.",
+    summary: "Dataflow Gen2 combines a whole folder of files with a few clicks, then saves the result to a lakehouse.",
+    bestFor: "Teams that want no-code data prep and reporting in one place.",
     recommended: true,
   },
   {
-    name: "Snowflake",
-    summary: "Cloud data warehouse with strong data sharing and a large partner ecosystem.",
-    bestFor: "SQL-heavy teams that want to pick their own BI tools.",
+    name: "Alteryx Designer",
+    summary: "Drag-and-drop desktop tool for preparing and blending data.",
+    bestFor: "Analysts who build complex workflows on their own machine.",
   },
   {
-    name: "Databricks",
-    summary: "Lakehouse platform built around Spark, strong for data science and ML.",
-    bestFor: "Engineering-heavy teams doing machine learning.",
+    name: "Tableau Prep",
+    summary: "Visual data prep that feeds Tableau dashboards.",
+    bestFor: "Teams already reporting in Tableau.",
   },
   {
-    name: "Google BigQuery",
-    summary: "Serverless warehouse on Google Cloud with pay-per-query pricing.",
-    bestFor: "Teams already running on Google Cloud.",
+    name: "Python (pandas)",
+    summary: "A short script can read and stack the files.",
+    bestFor: "Teams with someone comfortable writing and maintaining code.",
   },
 ];
 
-export const RECOMMENDATION = `For a team doing both BI and data engineering that wants one place to work, ${APP.fullName} looks like the best fit. I can open its demo with sample data right here — no sign-up — and try things for you.`;
+export const RECOMMENDATION = `To combine a folder of files without code and keep the result ready for reporting, ${APP.fullName} looks like the best fit. I can open its demo with 50 sample CSV files right here — no sign-up — and do it for you so you can see how it works.`;
 
 /* ---------- The demo site the agent clicks through ---------- */
 
-export type Page = "home" | "workspace" | "report" | "capacity";
+export type Page = "home" | "workspace" | "dataflow";
+export type Panel = null | "create" | "newitem" | "getdata" | "destination";
 
 export type SiteState = {
   page: Page;
+  panel: Panel;
   loading: boolean;
-  period: "all" | "quarter";
-  teamSize: string;
-  workload: "bi" | "eng" | "both" | null;
-  estimated: boolean;
+  wsName: string;
+  wsType: "pro" | "trial";
+  search: string;
+  dfSource: boolean; // folder connected
+  dfCombined: boolean; // 50 files combined
+  dfDateFixed: boolean;
+  dfDeduped: boolean;
+  dfDestination: boolean;
+  published: boolean;
+  busyText: string | null; // overlay text while Fabric "works"
 };
 
 export const INITIAL_SITE: SiteState = {
   page: "home",
+  panel: null,
   loading: false,
-  period: "all",
-  teamSize: "",
-  workload: null,
-  estimated: false,
+  wsName: "",
+  wsType: "pro",
+  search: "",
+  dfSource: false,
+  dfCombined: false,
+  dfDateFixed: false,
+  dfDeduped: false,
+  dfDestination: false,
+  published: false,
+  busyText: null,
 };
 
 /**
@@ -74,7 +90,8 @@ export const INITIAL_SITE: SiteState = {
 export type Action =
   | { do: "open"; label: string }
   | { do: "click"; target: string; label: string; set?: Partial<SiteState> }
-  | { do: "type"; target: string; label: string; text: string };
+  | { do: "type"; target: string; label: string; text: string; field: "wsName" | "search" }
+  | { do: "wait"; label: string; ms: number; busyText?: string; set?: Partial<SiteState> };
 
 /** A signal the Fabric team learns from this session. */
 export type Insight = { label: string; value: string };
@@ -95,70 +112,104 @@ export type Step = {
 export const STEPS: Step[] = [
   {
     stage: "1 · Discovery",
-    prompt: "I need a data platform for our 20-person analytics team. What are my options?",
-    status: "Comparing data platforms",
+    prompt: "We have 50 CSV files of store sales and need them in one table. What tools can do this without code?",
+    status: "Comparing data prep tools",
     thinkMs: 2200,
-    reply: "Here are four solid options for a team your size:",
+    reply: "Here are a few good options for combining many files without code:",
     discovery: true,
     insights: [
       { label: "Came from", value: "ChatGPT recommendation" },
-      { label: "Compared against", value: "Snowflake, Databricks, BigQuery" },
-      { label: "Team", value: "20 people · analytics" },
+      { label: "Problem", value: "Combine many files" },
+      { label: "Data", value: "50 CSV files · store sales" },
+      { label: "Compared against", value: "Alteryx, Tableau Prep, Python" },
     ],
   },
   {
     stage: "2 · Opened the demo",
-    prompt: "Let me try the Fabric demo.",
+    prompt: "Let me try it in Fabric.",
     status: "Opening the Fabric demo",
     thinkMs: 1200,
     actions: [
       { do: "open", label: `Opened ${APP.demoUrl}` },
-    ],
-    reply: `I opened Fabric’s demo with sample data from ${APP.preset} — no sign-in needed. This is Fabric’s home: each card is one part of the platform, from Power BI reports to data pipelines and the warehouse, all working on the same data. What would you like to try?`,
-    insights: [{ label: "Started demo", value: `No sign-up · preset: ${APP.preset}` }],
-  },
-  {
-    stage: "3 · Tried reports",
-    prompt: "Show me how my team would track sales.",
-    label: "Show me how we’d track sales",
-    status: "Working in the Fabric demo",
-    thinkMs: 900,
-    actions: [
-      { do: "click", target: "card-powerbi", label: "Opened Power BI", set: { page: "workspace" } },
-      { do: "click", target: "item-report", label: "Opened the “Sales overview” report", set: { page: "report" } },
-      { do: "click", target: "period-quarter", label: "Filtered to last quarter", set: { period: "quarter" } },
+      { do: "click", target: "new-workspace", label: "Clicked “New workspace”", set: { panel: "create" } },
+      { do: "type", target: "ws-name", label: "Named it “Store sales”", text: "Store sales", field: "wsName" },
+      { do: "click", target: "ws-trial", label: "Chose the “Fabric Trial” workspace type", set: { wsType: "trial" } },
+      { do: "click", target: "ws-apply", label: "Clicked “Apply”", set: { panel: null, page: "workspace" } },
     ],
     reply:
-      "This is the Sales overview report, built on the same data as the engineering pipeline — no copying between tools. I filtered it to last quarter: revenue was $1.2M, with the West region growing fastest.",
-    insights: [{ label: "Explored", value: "Power BI reports · filters" }],
-  },
-  {
-    stage: "4 · Estimated capacity",
-    prompt: "Estimate the capacity we'd need for our 20-person team.",
-    label: "Estimate capacity for our team",
-    status: "Working in the Fabric demo",
-    thinkMs: 900,
-    actions: [
-      { do: "click", target: "nav-capacity", label: "Opened the Capacity estimator", set: { page: "capacity" } },
-      { do: "type", target: "team-size", label: "Entered team size: 20", text: "20" },
-      { do: "click", target: "workload-both", label: "Selected “BI + engineering”", set: { workload: "both" } },
-      { do: "click", target: "estimate", label: "Clicked “Estimate”", set: { estimated: true } },
-    ],
-    reply:
-      "For 20 people with both BI and engineering work, the estimator recommends an F64 capacity, with about 35% headroom for growth.",
+      "I opened Fabric’s demo — no sign-in needed — and created a workspace called “Store sales”. The 50 sample CSV files are ready to use. Want me to combine them?",
     insights: [
-      { label: "Team size", value: "20" },
-      { label: "Workload", value: "BI + engineering" },
-      { label: "Likely plan", value: "F64" },
+      { label: "Started demo", value: "No sign-up · sample files" },
+      { label: "Created", value: "Workspace" },
     ],
   },
   {
-    stage: "5 · Decision",
+    stage: "3 · Combined 50 files",
+    prompt: "Combine all 50 files into one table.",
+    label: "Combine all 50 files",
+    status: "Working in the Fabric demo",
+    thinkMs: 900,
+    actions: [
+      { do: "click", target: "new-item", label: "Clicked “New item”", set: { panel: "newitem" } },
+      { do: "type", target: "item-search", label: "Searched for “Dataflow”", text: "Dataflow", field: "search" },
+      { do: "click", target: "item-dataflow", label: "Created a Dataflow Gen2", set: { panel: null, page: "dataflow" } },
+      { do: "click", target: "get-data", label: "Clicked “Get data”", set: { panel: "getdata" } },
+      { do: "click", target: "source-folder", label: "Picked the sample folder (50 CSV files)", set: { panel: null, dfSource: true } },
+      {
+        do: "wait",
+        label: "Combined 50 files into one table",
+        ms: 1800,
+        busyText: "Combining 50 files…",
+        set: { dfCombined: true },
+      },
+    ],
+    reply:
+      "Done — Dataflow Gen2 read all 50 files from the folder and stacked them into one table: 1,248,320 rows. A “Source file” column keeps track of which store each row came from.",
+    insights: [
+      { label: "Tried", value: "Dataflow Gen2 · combine files" },
+      { label: "Rows combined", value: "1.25M" },
+    ],
+  },
+  {
+    stage: "4 · Cleaned the data",
+    prompt: "Fix the date format and remove duplicates.",
+    label: "Fix dates and remove duplicates",
+    status: "Working in the Fabric demo",
+    thinkMs: 900,
+    actions: [
+      { do: "click", target: "col-date", label: "Changed “Date” to a date type", set: { dfDateFixed: true } },
+      { do: "click", target: "remove-dupes", label: "Clicked “Remove duplicates”", set: { dfDeduped: true } },
+    ],
+    reply:
+      "The Date column is now a real date, and 16,416 duplicate rows are gone. Each change is saved as a step on the right, so it runs again automatically when new files arrive.",
+    insights: [{ label: "Tried", value: "Change type · remove duplicates" }],
+  },
+  {
+    stage: "5 · Saved to a lakehouse",
+    prompt: "Save the result to a lakehouse.",
+    label: "Save it to a lakehouse",
+    status: "Working in the Fabric demo",
+    thinkMs: 900,
+    actions: [
+      { do: "click", target: "add-destination", label: "Clicked “Add data destination”", set: { panel: "destination" } },
+      { do: "click", target: "dest-lakehouse", label: "Chose “Lakehouse”", set: { panel: null, dfDestination: true } },
+      { do: "click", target: "publish", label: "Clicked “Publish”" },
+      { do: "wait", label: "Published the dataflow", ms: 1600, busyText: "Publishing…", set: { published: true } },
+    ],
+    reply:
+      "Published. The combined, cleaned table — 1,231,904 rows — is now in a lakehouse, ready for Power BI. The dataflow can refresh on a schedule as new files come in.",
+    insights: [
+      { label: "Completed", value: "End-to-end flow" },
+      { label: "Output", value: "Lakehouse table" },
+    ],
+  },
+  {
+    stage: "6 · Decision",
     prompt: "Is Fabric right for us?",
     label: "Is Fabric right for us?",
     status: "Summarizing what you tried",
     thinkMs: 1600,
-    reply: "Based on what you described and what we tried in the demo, here’s how Fabric fits your team:",
+    reply: "Based on what you described and what we just did in the demo, here’s how Fabric fits:",
     summary: true,
     insights: [
       { label: "Intent", value: "Asked for a decision — high" },
@@ -172,19 +223,19 @@ export const DEMO_PROMPT = STEPS[1].prompt;
 
 /** Decision card shown for the "Is Fabric right for us?" step. */
 export const FIT = {
-  title: `${APP.fullName} for your team`,
+  title: `${APP.fullName} for your store data`,
   reasons: [
-    "One workspace for both your BI and engineering work — no copying data between tools",
-    "F64 capacity covers your 20-person team, with room to grow",
-    "Works with the Microsoft 365 tools your team already uses",
+    "Combines all 50 files in a few clicks — no code to write or maintain",
+    "Cleaning steps are saved and rerun automatically when new files arrive",
+    "The result lands in a lakehouse, ready for Power BI reports",
   ],
-  tradeoff: "If your team moves mostly toward machine learning, Databricks is worth a second look.",
+  tradeoff: "If your team prefers to write code, a Python script can do the same job for free.",
   carryOver: "Your demo setup carries over to the trial.",
   secondaryCta: "Talk to sales",
 };
 
 /** Title the new chat gets in the sidebar after the first message. */
-export const CHAT_TITLE = "Data platform options";
+export const CHAT_TITLE = "Combine 50 CSV files";
 
 /** Empty-screen heading. */
 export const GREETING = "What can I help with?";

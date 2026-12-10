@@ -42,6 +42,13 @@ export default function AgentBrowser({
     const view = viewRef.current;
     const el = view?.querySelector<HTMLElement>(`[data-demo="${target}"]`);
     if (!view || !el) return;
+    // Bring off-screen targets into view first (e.g. a button lower in a side panel).
+    const vr = view.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    if (er.top < vr.top || er.bottom > vr.bottom) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      await sleep(450);
+    }
     const v = view.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     setCursor({ x: r.left - v.left + Math.min(r.width / 2, 60), y: r.top - v.top + r.height / 2, px: true, visible: true });
@@ -77,10 +84,15 @@ export default function AgentBrowser({
           await moveTo(a.target);
           await click();
           for (const ch of a.text) {
-            setSite((s) => ({ ...s, teamSize: s.teamSize + ch }));
+            setSite((s) => ({ ...s, [a.field]: s[a.field] + ch }));
             await sleep(160);
           }
           await sleep(400);
+        } else if (a.do === "wait") {
+          setSite((s) => ({ ...s, busyText: a.busyText ?? null }));
+          await sleep(a.ms);
+          setSite((s) => ({ ...s, ...a.set, busyText: null }));
+          await sleep(500);
         }
         if (!alive.current) return;
         onProgress(job.id, i + 1);
