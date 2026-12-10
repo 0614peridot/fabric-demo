@@ -47,7 +47,7 @@
 .fab-body { flex: 1; min-height: 0; display: flex; background: #f0f0f0; }
 .fab-rail {
   flex-shrink: 0;
-  width: 76px;
+  width: 84px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -130,27 +130,16 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
   transition: box-shadow 0.15s;
 }
-.fab-tile__art {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 112px;
-  overflow: hidden;
+.fab-tile__art { display: block; width: 100%; aspect-ratio: 613 / 234; object-fit: cover; }
+.fab-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  background-size: 120px 46px;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 4px;
 }
-.fab-tile__art::before,
-.fab-tile__art::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-}
-.fab-tile__art::before { width: 180px; height: 180px; left: -60px; top: -40px; }
-.fab-tile__art::after { width: 120px; height: 120px; right: -30px; bottom: -60px; background: rgba(0, 0, 0, 0.03); }
-.fab-tile__art svg { position: relative; z-index: 1; width: 48px; height: 48px; }
-.fab-tile__art--warm { background: linear-gradient(135deg, #fff7e3, #fdf1e6); }
-.fab-tile__art--blue { background: linear-gradient(135deg, #e8f3fb, #dcecf8); }
-.fab-tile__art--green { background: linear-gradient(135deg, #eef6ea, #e2f0dc); }
 .fab-tile__body { padding: 12px 14px 16px; min-height: 112px; }
 .fab-tile__name { font-size: 14px; font-weight: 600; }
 .fab-tile__text { margin-top: 4px; font-size: 12px; line-height: 17px; color: #424242; }

@@ -1,11 +1,19 @@
-import type { ReactNode } from "react";
 import { APP, SiteState } from "../data/script";
+import powerbi from "../assets/fabric/powerbi.png";
+import realtime from "../assets/fabric/realtime.png";
+import factory from "../assets/fabric/factory.png";
+import engineering from "../assets/fabric/engineering.png";
+import science from "../assets/fabric/science.png";
+import warehouse from "../assets/fabric/warehouse.png";
+import fabricLogo from "../assets/fabric/fabric-logo.png";
 import "./DemoSite.css";
+
+/** Card artwork cropped from a Fabric Home screenshot (icon centered in each). */
+const ART: Record<string, string> = { powerbi, realtime, factory, engineering, science, warehouse };
 
 /**
  * Fabric's demo (preset data, no sign-up), as it appears inside ChatGPT's
  * browser. Elements the agent clicks have a data-demo name.
- * Product icons are simple stand-ins — swap in official assets when available.
  */
 
 /* ---------- Data ---------- */
@@ -15,39 +23,33 @@ const EXPERIENCES = [
     id: "powerbi",
     name: "Power BI",
     text: "Find insights, track progress, and make decisions faster using rich visualizations.",
-    tone: "warm",
   },
   {
     id: "realtime",
     name: "Real-Time Intelligence",
     text: "Quickly ingest your streaming data into a storage system with indexing and partitioning for low-latency, high-performance analysis. Then, use your analyses to alert users or kick-off workflows.",
-    tone: "blue",
   },
   {
     id: "factory",
     name: "Data Factory",
     text: "Solve complex data ingestion, transformation, and orchestration scenarios using cloud-scale data movement and data transformation services.",
-    tone: "green",
   },
   {
     id: "engineering",
     name: "Synapse Data Engineering",
     text: "Create a lakehouse and operationalize your workflow to build, transform, and share your data estate.",
-    tone: "blue",
   },
   {
     id: "science",
     name: "Synapse Data Science",
     text: "Unlock powerful insights using AI and machine learning technology.",
-    tone: "blue",
   },
   {
     id: "warehouse",
     name: "Synapse Data Warehouse",
     text: "Scale up your insights by storing and analyzing data in a secure SQL warehouse. Benefit from top-tier performance at petabyte scale in an open-data format.",
-    tone: "blue",
   },
-] as const;
+];
 
 const REGIONS = {
   all: [
@@ -167,65 +169,15 @@ function RailItem({ id, label, active, icon }: { id: string; label: string; acti
   );
 }
 
-/* ---------- Product icons (simple stand-ins) ---------- */
+/* ---------- Product icons (from the screenshot) ---------- */
 
-function FabricMark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M6 4h13l-2 5H8z" fill="#1fa58c" />
-      <path d="M7 10h9l-2 5H6z" fill="#117865" />
-      <path d="M5 16h6l-2 5H4z" fill="#0b5a4c" />
-    </svg>
-  );
+function FabricMark() {
+  return <img src={fabricLogo} alt="" width={26} height={26} />;
 }
 
-function ProductIcon({ id, size = 64 }: { id: string; size?: number }) {
-  const icons: Record<string, ReactNode> = {
-    powerbi: (
-      <>
-        <rect x="18" y="26" width="12" height="30" rx="2" fill="#f2c94c" />
-        <rect x="27" y="16" width="12" height="40" rx="2" fill="#e8a33d" />
-        <rect x="36" y="8" width="12" height="48" rx="2" fill="#c97a1e" />
-      </>
-    ),
-    realtime: (
-      <>
-        <path d="M38 6 16 36h14l-4 22 22-32H34z" fill="#3aa0e6" />
-        <path d="M38 6 30 30h18z" fill="#1b6fc2" opacity="0.7" />
-      </>
-    ),
-    factory: (
-      <>
-        <path d="M14 24h22l8 8-8 8H14z" fill="#2e9e5b" />
-        <path d="M26 12h14a8 8 0 0 1 0 16H26z" fill="#7ccf8b" />
-        <path d="M22 36h12v16H22z" fill="#1e6e3e" />
-      </>
-    ),
-    engineering: (
-      <>
-        <path d="M44 14a20 20 0 1 0 6 26L36 32z" fill="#2f8fe0" />
-        <path d="M36 32 50 40a20 20 0 0 1-12 10z" fill="#155fa8" />
-      </>
-    ),
-    science: (
-      <>
-        <path d="M18 10h28L30 32z" fill="#2f8fe0" />
-        <path d="M18 54h28L34 32z" fill="#155fa8" />
-      </>
-    ),
-    warehouse: (
-      <>
-        <path d="M32 8 52 22v28H12V22z" fill="#2f8fe0" />
-        <path d="M22 34h20v16H22z" fill="#9fd3f7" />
-        <path d="M32 8 52 22H12z" fill="#155fa8" />
-      </>
-    ),
-  };
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      {icons[id]}
-    </svg>
-  );
+/** Small product icon: zooms into the center of the card artwork. */
+function ProductIcon({ id }: { id: string }) {
+  return <span className="fab-icon" style={{ backgroundImage: `url(${ART[id]})` }} aria-hidden />;
 }
 
 /* ---------- Pages ---------- */
@@ -245,9 +197,7 @@ function Home() {
       <div className="fab-grid">
         {EXPERIENCES.map((x) => (
           <div key={x.id} className="fab-tile" data-demo={`card-${x.id}`}>
-            <div className={`fab-tile__art fab-tile__art--${x.tone}`}>
-              <ProductIcon id={x.id} />
-            </div>
+            <img className="fab-tile__art" src={ART[x.id]} alt="" />
             <div className="fab-tile__body">
               <p className="fab-tile__name">{x.name}</p>
               <p className="fab-tile__text">{x.text}</p>
@@ -273,7 +223,7 @@ function Workspace() {
         {ITEMS.map((it) => (
           <div key={it.name} className="fab-table__row" data-demo={it.demo}>
             <span className="fab-table__name">
-              <ProductIcon id={it.icon} size={22} />
+              <ProductIcon id={it.icon} />
               {it.name}
             </span>
             <span>{it.type}</span>
