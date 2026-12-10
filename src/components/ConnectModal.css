@@ -106,3 +106,4 @@
 @keyframes connect-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 .connect__shares { margin-top: 12px; text-align: left; }
 .connect__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.connect .connect__note { margin-top: 20px; padding: 12px 14px; border-radius: 14px; background: var(--bubble); color: var(--text-secondary); }

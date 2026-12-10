@@ -61,7 +61,7 @@ export default function HowItWorks({
           title: `${APP.name}’s MCP server does the work`,
           body: "It runs the feature and sends back two things: the data, and the screen to show it in.",
         },
-        { title: "The app appears in the chat", body: "ChatGPT shows the app’s screen right in the conversation." },
+        { title: "The demo updates next to the chat", body: "The app’s screen opens beside the conversation and changes with each request." },
         { title: "ChatGPT writes the reply", body: "It reads the data the app returned and explains it in plain words." },
       ]
     : msg?.summary

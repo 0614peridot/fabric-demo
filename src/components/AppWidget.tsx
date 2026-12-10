@@ -12,14 +12,28 @@ export type ToolCall = { tool: string; args: Args };
  */
 export function AppContent({ call, fullscreen = false }: { call: ToolCall | null; fullscreen?: boolean }) {
   const title = call ? TOOLS[call.tool]?.title ?? call.tool : `${APP.name} app`;
-  const args = call ? Object.entries(call.args) : [];
+  const a = call?.args ?? {};
+  // Team details come from the chat; they set up the demo for this user.
+  const setup = [a.team_size && `${a.team_size}-person team`, a.workload].filter(Boolean).join(" · ");
+  const other = Object.entries(a).filter(([k]) => !["team_size", "workload", "sample"].includes(k));
   return (
     <div className={`app-placeholder${fullscreen ? " app-placeholder--full" : ""}`}>
+      <div className="app-setup">
+        <span className="app-setup__dot" />
+        {setup ? (
+          <span>
+            Set up for: <b>{setup}</b>
+          </span>
+        ) : (
+          <span>Live demo</span>
+        )}
+        <span className="app-setup__muted">Sample data{a.sample ? ` · ${a.sample}` : ""}</span>
+      </div>
       <p className="app-placeholder__eyebrow">{APP.name} app screen</p>
       <p className="app-placeholder__title">{title}</p>
-      {args.length > 0 && (
+      {other.length > 0 && (
         <div className="app-placeholder__args">
-          {args.map(([k, v]) => (
+          {other.map(([k, v]) => (
             <span key={k} className="app-placeholder__arg">
               {k.replace(/_/g, " ")}: <b>{String(v)}</b>
             </span>
@@ -27,10 +41,6 @@ export function AppContent({ call, fullscreen = false }: { call: ToolCall | null
         </div>
       )}
       <p className="app-placeholder__sub">The Figma design will go here.</p>
-      <div className="app-demo-bar">
-        <span>Live demo · sample data</span>
-        <button className="app-demo-bar__cta">{APP.trialCta}</button>
-      </div>
     </div>
   );
 }

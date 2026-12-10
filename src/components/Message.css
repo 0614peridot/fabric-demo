@@ -200,3 +200,29 @@
   cursor: pointer;
 }
 .fit__note { margin-left: 4px; font-size: 13px; color: var(--text-tertiary); }
+
+/* Compact reference to the demo panel */
+.app-ref {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: fade-up 0.3s ease;
+}
+.app-ref:hover { background: var(--hover); }
+.app-ref .app-label__icon { border-radius: 9px; }
+.app-ref__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.app-ref__name { font-size: 14px; font-weight: 600; color: var(--text); }
+.app-ref__tool { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-ref__open { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.suggest__badge { white-space: nowrap; }
+.split--open .suggest { flex-wrap: wrap; }
+.split--open .suggest__body { flex-basis: 160px; }

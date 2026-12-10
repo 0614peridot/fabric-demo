@@ -18,7 +18,7 @@ export const APP = {
   // Optional app icon image (put the file in src/assets and import it here).
   icon: null as string | null,
   developer: "Microsoft",
-  description: "Try Fabric with sample data — explore the platform, estimate capacity and compare plans without leaving ChatGPT.",
+  description: "Try Fabric with sample data, no account needed. Explore the platform, estimate capacity and compare plans in ChatGPT.",
   // Shown on the "Try live demo" screen.
   demoIncludes: [
     "Explore the platform with a sample company’s data",
@@ -121,7 +121,7 @@ export const STEPS: Step[] = [
     status: `Asking ${APP.name}`,
     thinkMs: 1500,
     reply:
-      "For a {team_size}-person team with mixed BI and engineering work, Fabric suggests an F64 capacity as a starting point. You can adjust the workload mix in the estimator above.",
+      "For a {team_size}-person team with mixed BI and engineering work, Fabric suggests an F64 capacity as a starting point. You can adjust the workload mix in the estimator on the right.",
   },
   {
     prompt: "Compare the plans side by side.",

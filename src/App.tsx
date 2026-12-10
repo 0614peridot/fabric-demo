@@ -7,7 +7,7 @@ import { AppContent, AppLabel, ToolCall } from "./components/AppWidget";
 import ConnectModal from "./components/ConnectModal";
 import HowItWorks from "./components/HowItWorks";
 import { Close } from "./components/Icons";
-import { APP, Args, CANCEL_REPLY, CHAT_TITLE, DEMO_PROMPT, GREETING, PLAIN_REPLY, STEPS, fill, route } from "./data/script";
+import { APP, Args, CANCEL_REPLY, TOOLS, CHAT_TITLE, DEMO_PROMPT, GREETING, PLAIN_REPLY, STEPS, fill, route } from "./data/script";
 import "./App.css";
 
 const WORD_MS = 45; // streaming speed
@@ -20,7 +20,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [used, setUsed] = useState<string[]>([]); // scripted prompts already sent
   const [busy, setBusy] = useState(false);
-  const [full, setFull] = useState<{ call: ToolCall | null } | null>(null);
+  const [panel, setPanel] = useState(false); // demo docked side by side with the chat
   // Connection to the app lasts until the page is reloaded.
   const [connected, setConnected] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null); // waiting on the connect screen
@@ -66,7 +66,13 @@ export default function App() {
   const run = (botId: number, thinkMs: number, status: string, reply: string, hasApp: boolean) => {
     update(botId, { phase: "thinking", status, text: reply });
     const textDelay = hasApp ? 700 : 0;
-    later(() => update(botId, { phase: "answering" }), thinkMs);
+    later(() => {
+      update(botId, { phase: "answering" });
+      if (hasApp) {
+        setPanel(true);
+        setSidebarOpen(false); // make room, like a side-by-side canvas
+      }
+    }, thinkMs);
     const total = reply.split(" ").length;
     for (let i = 1; i <= total; i++) {
       later(() => update(botId, { words: i }), thinkMs + textDelay + i * WORD_MS);
@@ -110,7 +116,7 @@ export default function App() {
       update(botId, { phase: "connect" });
       setPending({ botId, thinkMs, status, reply, call });
       later(() => {
-        update(botId, { phase: "connect", status: `Waiting for you to start the ${APP.name} demo` });
+        update(botId, { phase: "connect", status: `Waiting for you to connect ${APP.name}` });
         setShowModal(true);
       }, 700);
       return;
@@ -141,7 +147,7 @@ export default function App() {
     setDraft("");
     setUsed([]);
     setBusy(false);
-    setFull(null);
+    setPanel(false);
     setShowModal(false);
     setPending(null);
     ctxRef.current = {};
@@ -157,7 +163,22 @@ export default function App() {
     connected && !busy && lastBot?.phase === "done" && lastBot.call
       ? STEPS.filter((st) => st.label && !used.includes(st.prompt))
       : [];
+  const chipRow =
+    chips.length > 0 ? (
+      <div className="chips">
+        {chips.map((c) => (
+          <button key={c.prompt} className="chip" onClick={() => send(c.prompt)}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+    ) : null;
+  // The app screen always shows the latest app result (it updates as you keep asking).
+  const lastApp = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant" && !!m.call && (m.phase === "answering" || m.phase === "done"));
   const composer = <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} scripted={scripted} />;
+
+  // The demo panel shows "updating" while ChatGPT is calling the app again.
+  const updating = !!lastBot?.call && (lastBot.phase === "thinking" || lastBot.phase === "connect");
 
   return (
     <div className="app">
@@ -174,44 +195,45 @@ export default function App() {
             {composer}
           </div>
         ) : (
-          <>
-            <div className="thread" ref={threadRef}>
-              <div className="thread__inner">
-                {messages.map((m) => (
-                  <Message key={m.id} msg={m} ctx={ctx}
-                    onExpand={(call) => setFull({ call })}
-                    onTryDemo={() => send(DEMO_PROMPT)}
-                    demoStarted={connected || !!pending} />
-                ))}
-                {chips.length > 0 && (
-                  <div className="chips">
-                    {chips.map((c) => (
-                      <button key={c.prompt} className="chip" onClick={() => send(c.prompt)}>
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+          <div className={`split${panel && lastApp ? " split--open" : ""}`}>
+            <div className="chat-col">
+              <div className="thread" ref={threadRef}>
+                <div className="thread__inner">
+                  {messages.map((m) => (
+                    <Message key={m.id} msg={m} ctx={ctx}
+                      onOpenApp={() => setPanel(true)}
+                      onTryDemo={() => send(DEMO_PROMPT)}
+                      demoStarted={connected || !!pending} />
+                  ))}
+                  {chipRow}
+                </div>
+              </div>
+              <div className="bottom">
+                {composer}
+                <p className="disclaimer">ChatGPT can make mistakes. Check important info.</p>
               </div>
             </div>
-            <div className="bottom">
-              {composer}
-              <p className="disclaimer">ChatGPT can make mistakes. Check important info.</p>
-            </div>
-          </>
-        )}
 
-        {full && (
-          <div className="app-full">
-            <div className="app-full__bar">
-              <AppLabel />
-              <button className="icon-btn" aria-label="Close" onClick={() => setFull(null)}>
-                <Close />
-              </button>
-            </div>
-            <div className="app-full__body">
-              <AppContent call={full.call} fullscreen />
-            </div>
+            {panel && lastApp && (
+              <aside className="app-side" aria-label={`${APP.name} demo`}>
+                <div className="app-side__bar">
+                  <AppLabel />
+                  <span className="app-side__tool">{TOOLS[lastApp.call!.tool]?.title}</span>
+                  <button className="icon-btn icon-btn--sm" aria-label="Close" onClick={() => setPanel(false)}>
+                    <Close />
+                  </button>
+                </div>
+                <div className="app-side__body">
+                  <AppContent key={lastApp.id} call={lastApp.call} fullscreen />
+                  {updating && (
+                    <div className="app-side__updating">
+                      <span className="spinner spinner--dark" />
+                      <span>{APP.name} is updating…</span>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
           </div>
         )}
       </main>
@@ -225,7 +247,7 @@ export default function App() {
         />
       )}
 
-      {showModal && pending && <ConnectModal shares={pending.call.args} onConnect={onConnect} onCancel={onCancel} />}
+      {showModal && <ConnectModal onConnect={onConnect} onCancel={onCancel} />}
     </div>
   );
 }

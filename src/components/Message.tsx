@@ -1,5 +1,5 @@
-import AppWidget, { AppIcon, AppLabel, ToolCall } from "./AppWidget";
-import { APP, Args, CANDIDATES, FIT, RECOMMENDATION, fill } from "../data/script";
+import { AppIcon, ToolCall } from "./AppWidget";
+import { APP, Args, CANDIDATES, FIT, RECOMMENDATION, TOOLS, fill } from "../data/script";
 import { Check, Copy, More, Retry, Share, ThumbDown, ThumbUp } from "./Icons";
 import "./Message.css";
 
@@ -20,7 +20,7 @@ export type Msg =
 type Props = {
   msg: Msg;
   ctx: Args; // what ChatGPT learned about the user earlier in the chat
-  onExpand: (call: ToolCall | null) => void;
+  onOpenApp: () => void;
   onTryDemo: () => void;
   demoStarted: boolean;
 };
@@ -32,7 +32,7 @@ const initials = (name: string) =>
     .join("")
     .slice(0, 2);
 
-export default function Message({ msg, ctx, onExpand, onTryDemo, demoStarted }: Props) {
+export default function Message({ msg, ctx, onOpenApp, onTryDemo, demoStarted }: Props) {
   if (msg.role === "user") {
     return (
       <div className="msg msg--user">
@@ -50,10 +50,14 @@ export default function Message({ msg, ctx, onExpand, onTryDemo, demoStarted }: 
       {(msg.phase === "thinking" || msg.phase === "connect") && <p className="shimmer">{msg.status}</p>}
 
       {(msg.phase === "answering" || msg.phase === "done") && msg.call && (
-        <div className="msg__app">
-          <AppLabel />
-          <AppWidget call={msg.call} onExpand={() => onExpand(msg.call)} />
-        </div>
+        <button className="app-ref" onClick={onOpenApp}>
+          <AppIcon size={32} />
+          <span className="app-ref__body">
+            <span className="app-ref__name">{APP.name}</span>
+            <span className="app-ref__tool">{TOOLS[msg.call.tool]?.title} · updated in the demo panel</span>
+          </span>
+          <span className="app-ref__open">Open</span>
+        </button>
       )}
 
       {msg.words > 0 && (
