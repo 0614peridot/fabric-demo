@@ -232,6 +232,9 @@ export const FIT = {
   tradeoff: "If your team prefers to write code, a Python script can do the same job for free.",
   carryOver: "Your demo setup carries over to the trial.",
   secondaryCta: "Talk to sales",
+  // Real Fabric website links (open in a new tab). Change them here if needed.
+  trialUrl: "https://www.microsoft.com/en-us/microsoft-fabric/getting-started",
+  salesUrl: "https://www.microsoft.com/en-us/microsoft-fabric",
 };
 
 /** Title the new chat gets in the sidebar after the first message. */

@@ -140,8 +140,12 @@ export default function Message({ msg, onOpenBrowser, onTryDemo, demoStarted }: 
           </ul>
           <p className="fit__tradeoff">{FIT.tradeoff}</p>
           <div className="fit__actions">
-            <button className="suggest__btn">{APP.trialCta}</button>
-            <button className="fit__secondary">{FIT.secondaryCta}</button>
+            <a className="suggest__btn fit__link" href={FIT.trialUrl} target="_blank" rel="noopener noreferrer">
+              {APP.trialCta}
+            </a>
+            <a className="fit__secondary fit__link" href={FIT.salesUrl} target="_blank" rel="noopener noreferrer">
+              {FIT.secondaryCta}
+            </a>
             <span className="fit__note">{FIT.carryOver}</span>
           </div>
         </div>

@@ -228,3 +228,5 @@
 .agent-run__step.is-done { color: var(--text-secondary); }
 .agent-run__step svg { flex-shrink: 0; color: #1a7f45; }
 .agent-run__spin { width: 12px; height: 12px; border-width: 1.5px; }
+.fit__link { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.suggest__btn.fit__link { color: var(--white); }
